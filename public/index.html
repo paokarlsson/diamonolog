@@ -130,11 +130,12 @@ function speak(id){
   if(S.active===id)S.think=!S.think;else{S.active=id;S.think=false}
   tick();save();awake();
 }
-// Två personer: den andra tar över direkt. Fler: klockan väntar på nästa talare.
+// Klar: ordet går direkt vidare medurs runt bordet (bortre sidan, sedan den närmre baklänges).
 function done(){
   if(S.active===null)return;
-  if(S.people.length===2)return speak(S.people.find(p=>p.id!==S.active).id);
-  mark();S.active=null;S.think=false;tick();save();awake();
+  const half=Math.floor(S.people.length/2);
+  const order=[...S.people.slice(0,half),...S.people.slice(half).reverse()];
+  speak(order[(order.findIndex(p=>p.id===S.active)+1)%order.length].id);
 }
 const col=p=>COL[(p.id-1)%COL.length];
 const panels=()=>[...document.querySelectorAll('section')];
