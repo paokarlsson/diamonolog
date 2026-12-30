@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Taltimer</title>
-<meta name="description" content="En taltimer för jämnare samtal, på svenska. Varje person har ett namnfält och en tidsbudget som räknar ner när personen pratar och upp när någon annan pratar, ungefär som en schackklocka. Klar lämnar över ordet och Tankepaus fryser tiden. Mörk bakgrund där talarens fält lyser i färg. Ligger mitt på bordet: den övre halvan är vänd mot den som sitter mittemot.">
+<meta name="description" content="En taltimer för jämnare samtal, på svenska. Varje person har ett namnfält och en tidsbudget som räknar ner när personen pratar och upp när någon annan pratar, ungefär som en schackklocka. Klar stoppar klockan tills nästa person trycker på sitt namn, och Tankepaus fryser tiden. Mörk bakgrund där talarens fält lyser i färg. Ligger mitt på bordet: den övre halvan är vänd mot den som sitter mittemot.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500&display=swap">
 <style>
@@ -33,6 +33,8 @@ section.flip{rotate:180deg}section.flip:has(input:focus){rotate:none}
 .tap:focus-visible{outline-color:var(--fg);outline-offset:-6px}
 .top{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;pointer-events:none}
 .top input{pointer-events:auto;flex:0 1 190px;height:44px;border:0;background:none;font-size:20px;font-weight:500;padding:0;border-radius:0}
+/* Ett ifyllt namn är en del av tryckytan; namnet ändras i menyn. */
+.top input:not(:placeholder-shown):not(:focus){pointer-events:none}
 .top input::placeholder{color:inherit;opacity:.72}
 .top input:focus{outline:0;box-shadow:inset 0 -2px var(--fg)}
 .sp{flex:none;font-size:15px;font-variant-numeric:tabular-nums}
@@ -71,11 +73,13 @@ dialog{width:min(400px,calc(100% - 32px));max-height:calc(100% - 32px);overflow-
 dialog::backdrop{background:#0b0710b8}
 dialog h1{font-size:22px;line-height:1.05;font-weight:500;margin:0 0 14px}
 .row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:56px;border-top:1px solid #ffffff1f}
-.row span{overflow-wrap:anywhere}
+.row input{flex:1;height:44px;border:0;background:none;padding:0;border-radius:0}
+.row input::placeholder{color:#ffffffb3}
+.row input:focus{outline:0;box-shadow:inset 0 -2px #fff}
 .step{display:flex;align-items:center;gap:4px;flex:none}
 .step output{min-width:64px;text-align:center;font-weight:500}
 .r{width:44px;height:44px;flex:none;border-radius:50%;background:#46384f;font-size:22px;line-height:1}
-.dot{display:flex;align-items:center;gap:12px}.dot::before{content:'';width:14px;height:14px;flex:none;border-radius:50%;background:var(--c)}
+.dot{width:14px;height:14px;flex:none;border-radius:50%;background:var(--c)}
 .end{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
 .end button{height:52px;border-radius:18px;background:#46384f;font-weight:500;padding:0 4px}
 #close{grid-column:span 2;background:#fff;color:var(--ink)}
@@ -130,12 +134,10 @@ function speak(id){
   if(S.active===id)S.think=!S.think;else{S.active=id;S.think=false}
   tick();save();awake();
 }
-// Klar: ordet går direkt vidare medurs runt bordet (bortre sidan, sedan den närmre baklänges).
+// Klar: allas tid står still tills någon själv trycker på sitt namn eller fält.
 function done(){
   if(S.active===null)return;
-  const half=Math.floor(S.people.length/2);
-  const order=[...S.people.slice(0,half),...S.people.slice(half).reverse()];
-  speak(order[(order.findIndex(p=>p.id===S.active)+1)%order.length].id);
+  mark();S.active=null;S.think=false;tick();save();awake();
 }
 const col=p=>COL[(p.id-1)%COL.length];
 const panels=()=>[...document.querySelectorAll('section')];
@@ -165,10 +167,13 @@ function build(){
   list();tick();
 }
 function list(){
-  $('list').innerHTML=S.people.map(p=>`<div class="row" style="--c:${col(p)}"><span class="dot"></span>${S.people.length>2?'<button class="r">×</button>':''}</div>`).join('');
+  $('list').innerHTML=S.people.map(p=>`<div class="row" style="--c:${col(p)}"><span class="dot"></span><input id="edit-${p.id}" maxlength="24" autocomplete="off" enterkeyhint="done">${S.people.length>2?'<button class="r">×</button>':''}</div>`).join('');
   [...$('list').children].forEach((el,i)=>{
     const p=S.people[i],x=el.querySelector('button');
-    el.firstChild.textContent=nameOf(p,i);
+    const inp=el.querySelector('input');
+    inp.value=p.name;inp.placeholder='Person '+(i+1);inp.setAttribute('aria-label','Namn på person '+(i+1));
+    inp.oninput=()=>{p.name=inp.value;$('name-'+p.id).value=p.name;tick();save()};
+    inp.onkeydown=e=>{if(e.key==='Enter')inp.blur()};
     if(!x)return;
     x.setAttribute('aria-label','Ta bort '+nameOf(p,i));
     x.onclick=()=>{mark();if(S.active===p.id){S.active=null;S.think=false}S.people=S.people.filter(q=>q.id!==p.id);build();save();awake()};
@@ -182,7 +187,7 @@ function tick(){
     el.classList.toggle('on',on);el.classList.toggle('think',on&&!!S.think);el.classList.toggle('over',over);
     el.querySelector('.lvl').style.transform=`scaleY(${Math.min(1,Math.max(0,p.bal/(2*S.budget)))})`;
     el.querySelector('.time').textContent=fmt(p.bal);
-    el.querySelector('.st').textContent=S.active===null?(tot?'Tryck för att ta ordet':'Tryck för att börja prata'):'';
+    el.querySelector('.st').textContent=S.active===null?'Tryck här när du börjar prata':'';
     el.querySelector('.sp').textContent=p.spoke>=1?'Pratat '+fmt(Math.floor(p.spoke)):'';
     el.querySelector('.pause').textContent=on&&S.think?'Fortsätt':'Tankepaus';
     const b=el.querySelector('.tap');b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',nameOf(p,i)+(on?(S.think?', fortsätt':', tankepaus'):', börja prata'));
