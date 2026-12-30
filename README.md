@@ -17,6 +17,10 @@ En taltimer för jämnare samtal. Lägg telefonen mitt på bordet: den övre hal
 
 Fryser allas tid i högst 20 sekunder. Ordet är låst under tiden, sedan går talarens tid igen.
 
+## Installera
+
+Öppna https://paokarlsson.github.io/diamonolog/ och välj **Installera appen** i menyn. På iPhone och iPad: Dela, sedan Lägg till på hemskärmen. Appen fungerar utan nät.
+
 ## Teknik
 
-Namn och tider sparas bara i den egna webbläsaren. Allt ligger i `public/index.html`, utan byggsteg. Varje push till `main` publiceras på GitHub Pages via `.github/workflows/pages.yml`.
+Namn och tider sparas bara i den egna webbläsaren. Appen är `public/index.html`, utan byggsteg. `sw.js` sköter offlinestödet, och en ny fil som ska finnas utan nät läggs till i listan där. Typsnittet Rubik ligger i `public/fonts` (SIL Open Font License). Varje push till `main` publiceras på GitHub Pages via `.github/workflows/pages.yml`.

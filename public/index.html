@@ -4,9 +4,17 @@
 <meta charset="utf-8">
 <title>Taltimer</title>
 <meta name="description" content="En taltimer för jämnare samtal, på svenska, ungefär som en schackklocka. I fritt samtal räknar ens tid ner när man pratar och upp när andra pratar. I talvarv går ordet runt bordet med minst och max tid per tur, och man kan be om ordet för replik. Tankepaus fryser tiden i högst 20 sekunder. Ligger mitt på bordet: den övre halvan är vänd mot den som sitter mittemot.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500&display=swap">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17111f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Taltimer">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
 <style>
+@font-face{font-family:Rubik;font-weight:300 900;font-display:swap;src:url(fonts/rubik-latin-wght-normal.woff2) format('woff2')}
+@font-face{font-family:Rubik;font-weight:300 900;font-display:swap;src:url(fonts/rubik-latin-ext-wght-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+1E00-1E9F,U+1EF2-1EFF,U+2C60-2C7F,U+A720-A7FF}
 html,body{height:100%}
 *{box-sizing:border-box;min-width:0}
 body{--night:#17111f;--ink:#1d1026;color-scheme:dark;margin:0;background:var(--night);color:#fff;font:16px/1.4 Rubik,system-ui,sans-serif}
@@ -20,7 +28,7 @@ button:disabled{opacity:.35;cursor:default}
 </head>
 <body>
 <style>
-main{min-height:100%;max-width:900px;margin:auto;display:flex;flex-direction:column;gap:8px;padding:8px}
+main{min-height:100%;max-width:900px;margin:auto;display:flex;flex-direction:column;gap:8px;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
 .side{flex:1;display:grid;gap:8px;grid-auto-rows:minmax(176px,1fr);grid-template-columns:minmax(0,1fr)}
 .side.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .side.odd section:first-child{grid-column:span 2}
@@ -94,6 +102,8 @@ dialog h1{font-size:22px;line-height:1.05;font-weight:500;margin:0 0 14px}
 .dot{width:14px;height:14px;flex:none;border-radius:50%;background:var(--c)}
 .end{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
 .end button{height:52px;border-radius:18px;background:#46384f;font-weight:500;padding:0 4px}
+#install{grid-column:span 2}
+#tip{margin:14px 0 0;font-size:15px;color:#ffffffc9}
 #close{grid-column:span 2;background:#fff;color:var(--ink)}
 </style>
 <dialog id="set" aria-labelledby="h">
@@ -112,7 +122,8 @@ dialog h1{font-size:22px;line-height:1.05;font-weight:500;margin:0 0 14px}
       <button class="r" id="resp-less" data-k="resp" data-d="-1" aria-label="Max per replik: mindre">−</button><output id="resp"></output><button class="r" id="resp-more" data-k="resp" data-d="1" aria-label="Max per replik: mer">+</button></div></div>
   </div>
   <div id="list"></div>
-  <div class="end"><button id="add">Ny person</button><button id="reset">Nollställ tiden</button><button id="close">Stäng</button></div>
+  <p id="tip" hidden>Installera appen: tryck på Dela i webbläsaren och välj Lägg till på hemskärmen.</p>
+  <div class="end"><button id="add">Ny person</button><button id="reset">Nollställ tiden</button><button id="install" hidden>Installera appen</button><button id="close">Stäng</button></div>
 </dialog>
 <script>
 {
@@ -353,6 +364,16 @@ addEventListener('keydown',e=>{
   const p=S.people[+e.key-1];if(p)tap(p.id);
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();awake()}});
+
+// Installation: Android och datorer ger en fråga, på iPhone och iPad görs det via Dela.
+let prompt=null;
+const installed=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+$('tip').hidden=installed||!ios;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt=e;$('install').hidden=false});
+addEventListener('appinstalled',()=>{prompt=null;$('install').hidden=true});
+$('install').onclick=()=>{prompt?.prompt();prompt=null;$('install').hidden=true};
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 function start(d){
   if(d?.S){S={...fresh(),...d.S};undo=d.undo||[]}
