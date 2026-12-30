@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<title>Taltimer</title>
+<meta name="description" content="En taltimer för jämnare samtal, på svenska. Varje person har ett namnfält och en tidsbudget som räknar ner när personen pratar och upp när någon annan pratar, ungefär som en schackklocka. Klar lämnar över ordet och Tankepaus fryser tiden. Mörk bakgrund där talarens fält lyser i färg. Ligger mitt på bordet: den övre halvan är vänd mot den som sitter mittemot.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500&display=swap">
+<style>
+html,body{height:100%}
+*{box-sizing:border-box;min-width:0}
+body{--night:#17111f;--ink:#1d1026;color-scheme:dark;margin:0;background:var(--night);color:#fff;font:16px/1.4 Rubik,system-ui,sans-serif}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+main{min-height:100%;max-width:900px;margin:auto;display:flex;flex-direction:column;gap:8px;padding:8px}
+.side{flex:1;display:grid;gap:8px;grid-auto-rows:minmax(176px,1fr);grid-template-columns:minmax(0,1fr)}
+.side.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.side.odd section:first-child{grid-column:span 2}
+section{--fg:color-mix(in srgb,var(--c) 45%,#fff);position:relative;overflow:hidden;border-radius:28px;padding:14px 18px;color:var(--fg);background:color-mix(in srgb,var(--c) 13%,var(--night));display:grid;grid-template-rows:44px 1fr 52px;transition:background-color .3s,color .3s}
+section.on{--fg:var(--ink);background:color-mix(in srgb,var(--c) 72%,#fff)}
+/* Övre halvan vänds mot andra sidan bordet, men står rätt medan namnet skrivs in. */
+section.flip{rotate:180deg}section.flip:has(input:focus){rotate:none}
+.lvl{position:absolute;inset:0;background:color-mix(in srgb,var(--c) 24%,var(--night));transform-origin:bottom;transition:transform .25s linear,background-color .3s}
+.on .lvl{background:var(--c)}
+.tap{position:absolute;inset:0;width:100%;background:none;border-radius:28px}
+.tap:focus-visible{outline-color:var(--fg);outline-offset:-6px}
+.top{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;pointer-events:none}
+.top input{pointer-events:auto;flex:0 1 190px;height:44px;border:0;background:none;font-size:20px;font-weight:500;padding:0;border-radius:0}
+.top input::placeholder{color:inherit;opacity:.72}
+.top input:focus{outline:0;box-shadow:inset 0 -2px var(--fg)}
+.sp{flex:none;font-size:15px;font-variant-numeric:tabular-nums}
+.time{position:relative;pointer-events:none;place-self:center;font-weight:500;font-size:clamp(80px,27vw,168px);line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.two .time{font-size:clamp(48px,15vw,104px)}
+.over .time{background:var(--fg);color:color-mix(in srgb,var(--c) 45%,#fff);padding:.04em .2em .06em .14em;border-radius:.2em;font-size:clamp(56px,20vw,128px)}
+.over:not(.on) .time{background:none;color:inherit}
+.two .over .time{font-size:clamp(38px,11.5vw,84px)}
+.think .time{animation:rest 2s ease-in-out infinite}
+@keyframes rest{50%{opacity:.35}}
+.st{position:relative;grid-row:3;pointer-events:none;place-self:center;text-align:center;font-size:15px}
+.act{position:relative;grid-row:3;display:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%;max-width:460px;justify-self:center}
+.on .act{display:grid}.on .st{display:none}
+.act button{height:52px;padding:0 2px;border-radius:18px;background:var(--ink);color:#fff;font-size:17px;font-weight:500}
+.act .pause{background:#fff;color:var(--ink)}
+.act button:focus-visible{outline-color:var(--ink)}
+.two section{padding:12px}.two .act{gap:6px}.two .act button{font-size:14px;border-radius:16px}
+.odd section:first-child{padding:14px 18px}.odd section:first-child .act button{font-size:17px}
+#bar{display:flex;align-items:center;gap:14px;padding:0 6px}
+.ic{width:44px;height:44px;flex:none;border-radius:50%;background:#35293f;display:grid;place-items:center}
+.ic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#share{flex:1;display:flex;gap:3px;height:10px;border-radius:5px;overflow:hidden}
+#share i{height:100%;transition:width .25s linear}
+</style>
+<main>
+  <div class="side" id="far"></div>
+  <div id="bar">
+    <button class="ic" id="undo" aria-label="Ångra"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+    <div id="share" role="img" aria-label="Fördelning av taltid"></div>
+    <button class="ic" id="menu" aria-label="Inställningar"><svg viewBox="0 0 24 24"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="3"/><circle cx="8" cy="16" r="3"/></svg></button>
+  </div>
+  <div class="side" id="near"></div>
+</main>
+<style>
+dialog{width:min(400px,calc(100% - 32px));max-height:calc(100% - 32px);overflow-y:auto;border:0;border-radius:28px;padding:20px;background:#2a2033;color:#fff}
+dialog::backdrop{background:#0b0710b8}
+dialog h1{font-size:22px;line-height:1.05;font-weight:500;margin:0 0 14px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:56px;border-top:1px solid #ffffff1f}
+.row span{overflow-wrap:anywhere}
+.step{display:flex;align-items:center;gap:4px;flex:none}
+.step output{min-width:64px;text-align:center;font-weight:500}
+.r{width:44px;height:44px;flex:none;border-radius:50%;background:#46384f;font-size:22px;line-height:1}
+.dot{display:flex;align-items:center;gap:12px}.dot::before{content:'';width:14px;height:14px;flex:none;border-radius:50%;background:var(--c)}
+.end{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
+.end button{height:52px;border-radius:18px;background:#46384f;font-weight:500;padding:0 4px}
+#close{grid-column:span 2;background:#fff;color:var(--ink)}
+</style>
+<dialog id="set" aria-labelledby="h">
+  <h1 id="h">Taltimer</h1>
+  <div class="row"><span>Tid per person</span><div class="step">
+    <button class="r" id="less" aria-label="Mindre tid">−</button><output id="budget">5 min</output><button class="r" id="more" aria-label="Mer tid">+</button></div></div>
+  <div id="list"></div>
+  <div class="end"><button id="add">Ny person</button><button id="reset">Nollställ tiden</button><button id="close">Stäng</button></div>
+</dialog>
+<script>
+{
+const $=i=>document.getElementById(i), KEY='taltimer-1', MAX=8;
+const COL=['#ff7d61','#55c2f5','#ffcf4a','#a48dff','#f78cc0','#5fd6bd','#ffa552','#a9d85c'];
+const person=(id,b)=>({id,name:'',bal:b,spoke:0});
+let S={budget:300,active:null,think:false,last:0,next:3,people:[person(1,300),person(2,300)]};
+let undo=[], audio=null, lock=null;
+
+const fmt=s=>{const neg=s<=-1,a=neg?Math.floor(-s):Math.max(0,Math.ceil(s-.001));return (neg?'−':'')+Math.floor(a/60)+':'+String(a%60).padStart(2,'0')};
+const nameOf=(p,i)=>p.name.trim()||'Person '+(i+1);
+
+// Talaren förlorar tiden, de andra delar lika på den: summan är alltid konstant.
+function advance(now=Date.now()){
+  const p=S.people.find(p=>p.id===S.active);
+  if(p&&!S.think){
+    const dt=Math.max(0,(now-S.last)/1000), was=p.bal;
+    for(const q of S.people) q.bal+= q===p ? -dt : dt/(S.people.length-1);
+    p.spoke+=dt;
+    if(was>0&&p.bal<=0) beep();
+  }
+  S.last=now;
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}}
+function mark(){advance();undo.push(JSON.stringify(S));if(undo.length>30)undo.shift()}
+
+function beep(){
+  try{navigator.vibrate?.(200)}catch{}
+  if(!audio)return;
+  try{for(const d of[0,.25]){const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+d;
+    o.frequency.value=660;g.gain.setValueAtTime(.2,t);g.gain.exponentialRampToValueAtTime(.001,t+.2);
+    o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.2)}}catch{}
+}
+async function awake(){
+  try{if(S.active!==null&&!lock){lock=await navigator.wakeLock.request('screen');lock.onrelease=()=>lock=null}
+    else if(S.active===null&&lock)await lock.release()}catch{}
+}
+// Tryck på eget fält = tankepaus av/på, på någon annans = byt talare.
+function speak(id){
+  try{audio??=new(window.AudioContext||window.webkitAudioContext)();audio.resume()}catch{}
+  mark();
+  if(S.active===id)S.think=!S.think;else{S.active=id;S.think=false}
+  tick();save();awake();
+}
+// Två personer: den andra tar över direkt. Fler: klockan väntar på nästa talare.
+function done(){
+  if(S.active===null)return;
+  if(S.people.length===2)return speak(S.people.find(p=>p.id!==S.active).id);
+  mark();S.active=null;S.think=false;tick();save();awake();
+}
+const col=p=>COL[(p.id-1)%COL.length];
+const panels=()=>[...document.querySelectorAll('section')];
+function build(){
+  const n=S.people.length,half=Math.floor(n/2);
+  const html=(p,i)=>`<section class="${i<half?'flip':''}" style="--c:${col(p)}">
+    <div class="lvl"></div><button class="tap"></button>
+    <div class="top"><input id="name-${p.id}" maxlength="24" autocomplete="off" enterkeyhint="done" placeholder="Namn" aria-label="Namn på person ${i+1}"><span class="sp"></span></div>
+    <div class="time"></div><div class="st"></div>
+    <div class="act"><button class="done">Klar</button><button class="pause">Tankepaus</button></div></section>`;
+  for(const[id,from,to]of[['far',0,half],['near',half,n]]){
+    const k=to-from;
+    $(id).className='side'+(k>1?' two':'')+(k>1&&k%2?' odd':'');
+    $(id).innerHTML=S.people.map(html).slice(from,to).join('');
+  }
+  $('share').innerHTML=S.people.map(p=>`<i style="background:${col(p)}"></i>`).join('');
+  panels().forEach((el,i)=>{
+    const p=S.people[i],inp=el.querySelector('input');
+    inp.value=p.name;
+    inp.oninput=()=>{p.name=inp.value;tick();save()};
+    inp.onkeydown=e=>{if(e.key==='Enter')inp.blur()};
+    let focused=0;inp.onfocus=()=>focused=Date.now();
+    el.querySelector('.tap').onclick=()=>{if(Date.now()-focused>400)speak(p.id)}; // fältet vrids vid fokus: ignorera samma tryck
+    el.querySelector('.done').onclick=done;
+    el.querySelector('.pause').onclick=()=>speak(p.id);
+  });
+  list();tick();
+}
+function list(){
+  $('list').innerHTML=S.people.map(p=>`<div class="row" style="--c:${col(p)}"><span class="dot"></span>${S.people.length>2?'<button class="r">×</button>':''}</div>`).join('');
+  [...$('list').children].forEach((el,i)=>{
+    const p=S.people[i],x=el.querySelector('button');
+    el.firstChild.textContent=nameOf(p,i);
+    if(!x)return;
+    x.setAttribute('aria-label','Ta bort '+nameOf(p,i));
+    x.onclick=()=>{mark();if(S.active===p.id){S.active=null;S.think=false}S.people=S.people.filter(q=>q.id!==p.id);build();save();awake()};
+  });
+}
+function tick(){
+  advance();
+  const tot=S.people.reduce((a,p)=>a+p.spoke,0);
+  panels().forEach((el,i)=>{
+    const p=S.people[i],on=p.id===S.active,over=p.bal<=-1;
+    el.classList.toggle('on',on);el.classList.toggle('think',on&&!!S.think);el.classList.toggle('over',over);
+    el.querySelector('.lvl').style.transform=`scaleY(${Math.min(1,Math.max(0,p.bal/(2*S.budget)))})`;
+    el.querySelector('.time').textContent=fmt(p.bal);
+    el.querySelector('.st').textContent=S.active===null?(tot?'Tryck för att ta ordet':'Tryck för att börja prata'):'';
+    el.querySelector('.sp').textContent=p.spoke>=1?'Pratat '+fmt(Math.floor(p.spoke)):'';
+    el.querySelector('.pause').textContent=on&&S.think?'Fortsätt':'Tankepaus';
+    const b=el.querySelector('.tap');b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',nameOf(p,i)+(on?(S.think?', fortsätt':', tankepaus'):', börja prata'));
+    $('share').children[i].style.width=(tot?p.spoke/tot*100:100/S.people.length)+'%';
+  });
+  $('budget').textContent=S.budget/60+' min';
+  $('undo').disabled=!undo.length;$('add').disabled=S.people.length>=MAX;
+  $('less').disabled=S.budget<=60;$('more').disabled=S.budget>=3600;
+}
+function budget(d){
+  mark();S.budget+=d;for(const p of S.people)p.bal+=d;tick();save();
+}
+$('less').onclick=()=>budget(-60);
+$('more').onclick=()=>budget(60);
+$('menu').onclick=()=>{list();$('set').showModal()};
+$('close').onclick=()=>$('set').close();
+$('set').onclick=e=>{if(e.target===$('set')&&e.detail){const b=$('set').getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)$('set').close()}};
+$('undo').onclick=()=>{
+  if(!undo.length)return;
+  const names=Object.fromEntries(S.people.map(p=>[p.id,p.name]));
+  S=JSON.parse(undo.pop());
+  for(const p of S.people)if(p.id in names)p.name=names[p.id];
+  build();save();awake(); // tiden sedan feltrycket går till den som pratade innan
+};
+$('add').onclick=()=>{
+  mark();let id=1;while(S.people.some(p=>p.id===id))id++;
+  S.people.push(person(id,S.budget));build();save();
+};
+$('reset').onclick=()=>{mark();S.active=null;S.think=false;for(const p of S.people){p.bal=S.budget;p.spoke=0}tick();save();awake()};
+addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT'||$('set').open||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
+  const p=S.people[+e.key-1];if(p)speak(p.id);
+});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();awake()}});
+
+function start(d){
+  if(d?.S){S=d.S;undo=d.undo||[]}
+  else try{const o=JSON.parse(localStorage.getItem(KEY));if(o?.people?.length>1){S=o;S.think=S.active!==null}}catch{}
+  build();awake();setInterval(tick,200);setInterval(save,2000);
+}
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>({S,undo}));
+hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script>
+</body>
+</html>
